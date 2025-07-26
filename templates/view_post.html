@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}View Post - Social Network{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card post-card">
+            <div class="card-body position-relative">
+                <div class="d-flex align-items-center mb-3">
+                    <a href="{{ url_for('profile', username=post.author.username) }}" class="text-decoration-none">
+                        <img src="{{ url_for('static', filename='uploads/' + post.author.avatar) }}" 
+                             alt="Avatar" class="avatar me-3" onerror="this.src='/static/default-avatar.png'">
+                    </a>
+                    <div class="flex-grow-1">
+                        <h6 class="mb-0">
+                            <a href="{{ url_for('profile', username=post.author.username) }}" class="text-decoration-none">
+                                {{ post.author.username }}
+                            </a>
+                        </h6>
+                        <small class="post-meta">
+                            {{ post.timestamp.strftime('%B %d, %Y at %I:%M %p') }}
+                            {% if post.edited_at %}
+                                <span class="edited-indicator">({{ g.text.edited }})</span>
+                            {% endif %}
+                        </small>
+                    </div>
+                </div>
+                
+                <p class="post-content">{{ post.content }}</p>
+                
+                <!-- Media Display -->
+                {% if post.media %}
+                    {% for media in post.media %}
+                    <div class="media-container">
+                        {% if media.media_type == 'image' %}
+                            <img src="{{ url_for('static', filename='uploads/' + media.filename) }}" 
+                                 alt="Post image" class="img-fluid">
+                        {% elif media.media_type == 'video' %}
+                            <video controls class="w-100">
+                                <source src="{{ url_for('static', filename='uploads/' + media.filename) }}" type="video/mp4">
+                                Your browser does not support the video tag.
+                            </video>
+                        {% elif media.media_type == 'audio' %}
+                            <audio controls class="w-100">
+                                <source src="{{ url_for('static', filename='uploads/' + media.filename) }}" type="audio/mpeg">
+                                Your browser does not support the audio element.
+                            </audio>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% endif %}
+                
+                <div class="post-actions">
+                    <div class="d-flex align-items-center">
+                        <button class="reaction-btn {% if post.user_reaction(session.user_id) == 'like' %}active-like{% endif %}" 
+                                onclick="reactToPost({{ post.id }}, 'like')">
+                            <i class="fas fa-thumbs-up"></i>
+                            <span id="likes-{{ post.id }}">{{ post.like_count() }}</span>
+                        </button>
+                        
+                        <button class="reaction-btn {% if post.user_reaction(session.user_id) == 'dislike' %}active-dislike{% endif %}" 
+                                onclick="reactToPost({{ post.id }}, 'dislike')">
+                            <i class="fas fa-thumbs-down"></i>
+                            <span id="dislikes-{{ post.id }}">{{ post.dislike_count() }}</span>
+                        </button>
+                        
+                        <button class="reaction-btn" onclick="toggleReplies({{ post.id }})">
+                            <i class="fas fa-comment"></i>
+                            <span id="replies-{{ post.id }}">{{ post.reply_count() }}</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Reply Section -->
+                    <div id="reply-section-{{ post.id }}" class="reply-section" style="display: block;">
+                        <form method="POST" action="{{ url_for('reply_to_post') }}" class="mb-3">
+                            <input type="hidden" name="post_id" value="{{ post.id }}">
+                            <div class="input-group">
+                                <textarea class="form-control" name="content" rows="2" 
+                                        placeholder="{{ g.text.reply_to }} {{ post.author.username }}..." required></textarea>
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="fas fa-reply"></i> {{ g.text.reply }}
+                                </button>
+                            </div>
+                        </form>
+                        
+                        <div id="replies-list-{{ post.id }}">
+                            <!-- Replies will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="text-center mt-3">
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Feed
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Load replies on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadReplies({{ post.id }});
+});
+
+function reactToPost(postId, action) {
+    fetch('/like_post', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            post_id: postId,
+            action: action
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+        
+        document.getElementById(`likes-${postId}`).textContent = data.likes;
+        document.getElementById(`dislikes-${postId}`).textContent = data.dislikes;
+        
+        const likeBtn = document.querySelector(`button[onclick="reactToPost(${postId}, 'like')"]`);
+        const dislikeBtn = document.querySelector(`button[onclick="reactToPost(${postId}, 'dislike')"]`);
+        
+        likeBtn.classList.remove('active-like');
+        dislikeBtn.classList.remove('active-dislike');
+        
+        if (data.user_reaction === 'like') {
+            likeBtn.classList.add('active-like');
+        } else if (data.user_reaction === 'dislike') {
+            dislikeBtn.classList.add('active-dislike');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+    });
+}
+
+function loadReplies(postId) {
+    fetch(`/get_replies/${postId}`)
+    .then(response => response.json())
+    .then(replies => {
+        const repliesList = document.getElementById(`replies-list-${postId}`);
+        repliesList.innerHTML = '';
+        
+        replies.forEach(reply => {
+            const replyDiv = document.createElement('div');
+            replyDiv.className = 'reply-item';
+            replyDiv.innerHTML = `
+                <div class="d-flex align-items-start">
+                    <img src="/static/uploads/${reply.avatar}" alt="Avatar" class="avatar me-3" 
+                         onerror="this.src='/static/default-avatar.png'">
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1">${reply.author}</h6>
+                        <p class="mb-1">${reply.content}</p>
+                        <small class="text-muted">${reply.timestamp}</small>
+                    </div>
+                </div>
+            `;
+            repliesList.appendChild(replyDiv);
+        });
+    })
+    .catch(error => {
+        console.error('Error loading replies:', error);
+    });
+}
+</script>
+{% endblock %}

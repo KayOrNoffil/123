@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}{{ g.text.edit }} {{ g.text.post }} - Social Network{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-body">
+                <h3 class="text-center mb-4">
+                    <i class="fas fa-edit"></i> {{ g.text.edit }} {{ g.text.post }}
+                </h3>
+                
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="content" class="form-label">Content</label>
+                        <textarea class="form-control" id="content" name="content" rows="5" required>{{ post.content }}</textarea>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> {{ g.text.save }}
+                        </button>
+                        <a href="{{ url_for('index') }}" class="btn btn-secondary">
+                            <i class="fas fa-times"></i> {{ g.text.cancel }}
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

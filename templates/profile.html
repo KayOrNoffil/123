@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+
+{% block title %}{{ user.username }} - {{ g.text.profile }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <!-- Profile Header -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 text-center">
+                        <img src="{{ url_for('static', filename='uploads/' + user.avatar) }}" 
+                             alt="Avatar" class="avatar-large mb-3" onerror="this.src='/static/default-avatar.png'">
+                        {% if session.user_id == user.id %}
+                        <div>
+                            <a href="{{ url_for('edit_profile') }}" class="btn btn-primary btn-sm">
+                                <i class="fas fa-edit"></i> {{ g.text.edit_profile }}
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-9">
+                        <h2>{{ user.username }}</h2>
+                        <p class="text-muted mb-2">{{ user.email }}</p>
+                        {% if user.bio %}
+                        <p class="mb-3">{{ user.bio }}</p>
+                        {% endif %}
+                        
+                        <div class="row text-center">
+                            <div class="col-3">
+                                <strong>{{ posts|length }}</strong><br>
+                                <small class="text-muted">{{ g.text.posts }}</small>
+                            </div>
+                            <div class="col-3">
+                                <strong>{{ user.follower_count() }}</strong><br>
+                                <small class="text-muted">{{ g.text.followers }}</small>
+                            </div>
+                            <div class="col-3">
+                                <strong>{{ user.following_count() }}</strong><br>
+                                <small class="text-muted">{{ g.text.following }}</small>
+                            </div>
+                            <div class="col-3">
+                                <strong>{{ user.likes|length }}</strong><br>
+                                <small class="text-muted">{{ g.text.likes }}</small>
+                            </div>
+                        </div>
+                        
+                        {% if session.user_id != user.id %}
+                        <div class="text-center mt-3">
+                            <button class="btn follow-btn btn-primary" onclick="followUser({{ user.id }}, this)" 
+                                    id="follow-btn-{{ user.id }}">
+                                <i class="fas fa-user-plus"></i> {{ g.text.follow }}
+                            </button>
+                        </div>
+                        {% endif %}
+
+                        <hr>
+                        <small class="text-muted">
+                            <i class="fas fa-calendar"></i> {{ g.text.joined }} {{ user.created_at.strftime('%B %Y') }}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Posts -->
+        <h4 class="mb-3">{{ g.text.posts }}</h4>
+        {% if posts %}
+            {% for post in posts %}
+            <div class="card post-card">
+                <div class="card-body position-relative">
+                    {% if session.user_id == post.user_id %}
+                    <div class="post-dropdown">
+                        <div class="dropdown">
+                            <button class="btn btn-sm" type="button" data-bs-toggle="dropdown">
+                                <i class="fas fa-ellipsis-h"></i>
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{{ url_for('edit_post', post_id=post.id) }}">
+                                    <i class="fas fa-edit"></i> {{ g.text.edit }}
+                                </a></li>
+                                <li><a class="dropdown-item text-danger" href="#" onclick="deletePost({{ post.id }})">
+                                    <i class="fas fa-trash"></i> {{ g.text.delete }}
+                                </a></li>
+                            </ul>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="d-flex align-items-center mb-3">
+                        <img src="{{ url_for('static', filename='uploads/' + post.author.avatar) }}" 
+                             alt="Avatar" class="avatar me-3" onerror="this.src='/static/default-avatar.png'">
+                        <div>
+                            <h6 class="mb-0">{{ post.author.username }}</h6>
+                            <small class="post-meta">
+                                {{ post.timestamp.strftime('%B %d, %Y at %I:%M %p') }}
+                                {% if post.edited_at %}
+                                    <span class="edited-indicator">({{ g.text.edited }})</span>
+                                {% endif %}
+                            </small>
+                        </div>
+                    </div>
+                    
+                    <p class="post-content">{{ post.content }}</p>
+                    
+                    <div class="post-actions">
+                        <div class="d-flex align-items-center">
+                            <button class="reaction-btn {% if post.user_reaction(session.user_id) == 'like' %}active-like{% endif %}" 
+                                    onclick="reactToPost({{ post.id }}, 'like')">
+                                <i class="fas fa-thumbs-up"></i>
+                                <span id="likes-{{ post.id }}">{{ post.like_count() }}</span>
+                            </button>
+                            
+                            <button class="reaction-btn {% if post.user_reaction(session.user_id) == 'dislike' %}active-dislike{% endif %}" 
+                                    onclick="reactToPost({{ post.id }}, 'dislike')">
+                                <i class="fas fa-thumbs-down"></i>
+                                <span id="dislikes-{{ post.id }}">{{ post.dislike_count() }}</span>
+                            </button>
+                            
+                            <button class="reaction-btn" onclick="toggleReplies({{ post.id }})">
+                                <i class="fas fa-comment"></i>
+                                <span id="replies-{{ post.id }}">{{ post.reply_count() }}</span>
+                            </button>
+                        </div>
+                        
+                        <!-- Reply Section -->
+                        <div id="reply-section-{{ post.id }}" class="reply-section" style="display: none;">
+                            <form method="POST" action="{{ url_for('reply_to_post') }}" class="mb-3">
+                                <input type="hidden" name="post_id" value="{{ post.id }}">
+                                <div class="input-group">
+                                    <textarea class="form-control" name="content" rows="2" 
+                                            placeholder="{{ g.text.reply_to }} {{ post.author.username }}..." required></textarea>
+                                    <button class="btn btn-primary" type="submit">
+                                        <i class="fas fa-reply"></i> {{ g.text.reply }}
+                                    </button>
+                                </div>
+                            </form>
+                            
+                            <div id="replies-list-{{ post.id }}">
+                                <!-- Replies will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="card">
+                <div class="card-body text-center">
+                    <i class="fas fa-comments fa-3x text-muted mb-3"></i>
+                    <h5>{{ g.text.no_posts }}</h5>
+                    <p class="text-muted">{% if session.user_id == user.id %}{{ g.text.be_first }}{% else %}{{ user.username }} hasn't posted anything yet.{% endif %}</p>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">{{ g.text.delete }} {{ g.text.post }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to delete this post?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ g.text.cancel }}</button>
+                <form id="deleteForm" method="POST" style="display: inline;">
+                    <button type="submit" class="btn btn-danger">{{ g.text.delete }}</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Include the same JavaScript functions from index.html
+function reactToPost(postId, action) {
+    fetch('/like_post', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            post_id: postId,
+            action: action
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+        
+        document.getElementById(`likes-${postId}`).textContent = data.likes;
+        document.getElementById(`dislikes-${postId}`).textContent = data.dislikes;
+        
+        const likeBtn = document.querySelector(`button[onclick="reactToPost(${postId}, 'like')"]`);
+        const dislikeBtn = document.querySelector(`button[onclick="reactToPost(${postId}, 'dislike')"]`);
+        
+        likeBtn.classList.remove('active-like');
+        dislikeBtn.classList.remove('active-dislike');
+        
+        if (data.user_reaction === 'like') {
+            likeBtn.classList.add('active-like');
+        } else if (data.user_reaction === 'dislike') {
+            dislikeBtn.classList.add('active-dislike');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+    });
+}
+
+function toggleReplies(postId) {
+    const replySection = document.getElementById(`reply-section-${postId}`);
+    const repliesList = document.getElementById(`replies-list-${postId}`);
+    
+    if (replySection.style.display === 'none') {
+        replySection.style.display = 'block';
+        loadReplies(postId);
+    } else {
+        replySection.style.display = 'none';
+    }
+}
+
+function loadReplies(postId) {
+    fetch(`/get_replies/${postId}`)
+    .then(response => response.json())
+    .then(replies => {
+        const repliesList = document.getElementById(`replies-list-${postId}`);
+        repliesList.innerHTML = '';
+        
+        replies.forEach(reply => {
+            const replyDiv = document.createElement('div');
+            replyDiv.className = 'reply-item';
+            replyDiv.innerHTML = `
+                <div class="d-flex align-items-start">
+                    <img src="/static/uploads/${reply.avatar}" alt="Avatar" class="avatar me-3" 
+                         onerror="this.src='/static/default-avatar.png'">
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1">${reply.author}</h6>
+                        <p class="mb-1">${reply.content}</p>
+                        <small class="text-muted">${reply.timestamp}</small>
+                    </div>
+                </div>
+            `;
+            repliesList.appendChild(replyDiv);
+        });
+    })
+    .catch(error => {
+        console.error('Error loading replies:', error);
+    });
+}
+
+function deletePost(postId) {
+    const deleteForm = document.getElementById('deleteForm');
+    deleteForm.action = `/delete_post/${postId}`;
+    const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+    deleteModal.show();
+}
+
+function followUser(userId, button) {
+    fetch('/follow_user', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            user_id: userId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+        
+        if (data.is_following) {
+            button.innerHTML = '<i class="fas fa-user-check"></i> {{ g.text.unfollow }}';
+            button.classList.add('btn-success');
+            button.classList.remove('btn-primary');
+        } else {
+            button.innerHTML = '<i class="fas fa-user-plus"></i> {{ g.text.follow }}';
+            button.classList.remove('btn-success');
+            button.classList.add('btn-primary');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+    });
+}
+
+// Check follow status on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const followBtn = document.getElementById('follow-btn-{{ user.id }}');
+    if (followBtn) {
+        // You can add logic here to check if already following
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}{{ g.text.edit_profile }} - Social Network{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <img src="{{ url_for('static', filename='uploads/' + user.avatar) }}" 
+                         alt="Avatar" class="avatar-large mb-3" onerror="this.src='/static/default-avatar.png'">
+                    <h3>{{ g.text.edit_profile }}</h3>
+                </div>
+                
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">
+                            <i class="fas fa-user"></i> {{ g.text.username }}
+                        </label>
+                        <input type="text" class="form-control" id="username" name="username" 
+                               value="{{ user.username }}" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="email" class="form-label">
+                            <i class="fas fa-envelope"></i> {{ g.text.email }}
+                        </label>
+                        <input type="email" class="form-control" id="email" name="email" 
+                               value="{{ user.email }}" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="bio" class="form-label">
+                            <i class="fas fa-info-circle"></i> {{ g.text.bio }}
+                        </label>
+                        <textarea class="form-control" id="bio" name="bio" rows="3">{{ user.bio }}</textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="avatar" class="form-label">
+                            <i class="fas fa-image"></i> {{ g.text.avatar }}
+                        </label>
+                        <input type="file" class="form-control" id="avatar" name="avatar" 
+                               accept="image/*">
+                        <small class="form-text text-muted">Leave empty to keep current avatar</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label">
+                            <i class="fas fa-lock"></i> {{ g.text.new_password }}
+                        </label>
+                        <input type="password" class="form-control" id="new_password" name="new_password">
+                        <small class="form-text text-muted">Leave empty to keep current password</small>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> {{ g.text.update_profile }}
+                        </button>
+                        <a href="{{ url_for('profile', username=user.username) }}" class="btn btn-secondary">
+                            <i class="fas fa-times"></i> {{ g.text.cancel }}
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
